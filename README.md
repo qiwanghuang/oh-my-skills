@@ -31,10 +31,10 @@ oh-my-skills/
 
 需要支持 `SKILL.md` 的 AI 助手。不同工具的技能目录和加载方式可能不同，请以所用工具的说明为准。运行 `week-wiki` 脚本需要 Python 3.9 或更新版本，仅使用 Python 标准库，无需安装第三方依赖。
 
-先克隆仓库（将 `YOUR_GITHUB_USERNAME` 替换为实际 GitHub 用户名；仓库名不同时也需要修改）：
+先克隆仓库：
 
 ```bash
-git clone https://github.com/YOUR_GITHUB_USERNAME/oh-my-skills.git
+git clone https://github.com/qiwanghuang/oh-my-skills.git
 cd oh-my-skills
 ```
 
