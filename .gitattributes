@@ -1,0 +1,6 @@
+# 自动识别文本文件，在 Git 仓库中规范化换行
+* text=auto
+
+# 文档与 Python 脚本在检出时也统一使用 LF
+*.md text eol=lf
+*.py text eol=lf
