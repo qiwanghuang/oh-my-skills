@@ -160,6 +160,7 @@ def load_week(root, cache, name):
 
 
 def check_week(root, wk, all_notes, cache, stale):
+    """检查周记结构、计划确认和真实结果，允许多个测试共用执行方式。"""
     tag = wk.name
     # 1. 文件与命名
     for core in CORE:
@@ -280,9 +281,18 @@ def check_week(root, wk, all_notes, cache, stale):
             if box and box.group(1).lower() == "x" and not all_ok:
                 err(f"[{tag}] {task_file} 勾选了“开发计划三步已确认”，但开发计划未全部确认")
         if len(confirmed) > 1 and confirmed[1]:
-            exec_rows = {unstrike(r[0])[0] for r in table_rows(section(text, "测试执行方式", 3)) if r}
+            exec_rows = set()
+            for row in table_rows(section(text, "测试执行方式", 3)):
+                if len(row) >= 2 and row[1] and not re.search(r"\{\{[^}]+\}\}", row[1]):
+                    # 同一已有套件可覆盖多个明确编号，避免复制相同命令。
+                    ids = re.sub(r"~~.*?~~", "", row[0])
+                    exec_rows.update(re.findall(rf"\b{TEST_ID}\b", ids))
             for cid, defs in wk.tests.items():
-                if cid.startswith(tid + "-") and any(d["row"][2:3] == ["是"] and not d["struck"] for d in defs) \
+                requires_execution = any(
+                    len(d["row"]) == 6 and d["row"][2] == "是" and not d["struck"]
+                    and not d["row"][5].startswith("不适用") for d in defs
+                )
+                if cid.startswith(tid + "-") and requires_execution \
                         and cid not in exec_rows:
                     warn(f"[{tag}] {files[0]} 已确认测试设计，但必须测试 {cid} 没有执行方式")
 
