@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from wiki import CONFIG, CORE, load_root, project_root, week_of, parse_date  # noqa: E402
+from wiki import CONFIG, CORE, GLOSSARY, load_root, project_root, week_of, parse_date  # noqa: E402
 
 WEEK_RE = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}$")
 WEEK_PAT = r"\d{4}-\d{2}-\d{2}_\d{2}-\d{2}"
@@ -26,6 +26,7 @@ TASK_STATUS = {"计划中", "进行中", "阻塞", "已完成", "已转入下周
 PLAN_STATUS = {"未开始", "开发设计待确认", "测试设计待确认", "文档纪要待确认", "已确认"}
 RESULTS = {"未测", "通过", "失败", "暂缓", "不适用"}
 STEPS = [("一、开发设计", "开发设计"), ("二、测试设计", "测试设计"), ("三、文档纪要", "文档纪要")]
+GLOSSARY_HEADER = ["专有名词名", "白话解释", "项目关联与使用举例"]
 
 errors, warnings = [], []
 
@@ -159,13 +160,46 @@ def load_week(root, cache, name):
     return cache[name]
 
 
+def check_glossary(wk):
+    """核对本周名词表的三列结构与条目，不比较历史周的词义。"""
+    text = wk.notes.get(GLOSSARY)
+    if text is None:
+        return
+    body = section(text, "专有名词表") or ""
+    lines = [line.strip() for line in body.splitlines() if line.lstrip().startswith("|")]
+    tag = f"[{wk.name}] {GLOSSARY}.md"
+    if not lines or [c.strip() for c in lines[0][1:-1].split("|")] != GLOSSARY_HEADER:
+        err(f"{tag} 表头应为 | {' | '.join(GLOSSARY_HEADER)} |（放在“## 专有名词表”下）")
+        return
+    if len(lines) < 2 or not re.fullmatch(r"\|(?:\s*:?-{3,}:?\s*\|){3}", lines[1]):
+        err(f"{tag} 表头下缺少有效的三列 Markdown 分隔行")
+        return
+    names = set()
+    for number, line in enumerate(lines[2:], 1):
+        cells = [c.strip() for c in line[1:-1].split("|")]
+        if not line.endswith("|") or len(cells) != 3:
+            err(f"{tag} 第{number}条应有 3 列，现有内容：{line}")
+            continue
+        empty = [field for field, cell in zip(GLOSSARY_HEADER, cells) if not cell]
+        if empty:
+            err(f"{tag} 第{number}条的 {'、'.join(empty)} 不能为空")
+        name = cells[0]
+        if name and name in names:
+            err(f"{tag} 名称重复：{name}")
+        names.add(name)
+
+
 def check_week(root, wk, all_notes, cache, stale):
-    """检查周记结构、计划确认和真实结果，允许多个测试共用执行方式。"""
+    """检查周记结构、名词表、计划确认和真实结果，允许共用测试执行方式。"""
     tag = wk.name
     # 1. 文件与命名
     for core in CORE:
         if core not in wk.notes:
-            err(f"[{tag}] 缺少 {core}.md")
+            if core == GLOSSARY:
+                warn(f"[{tag}] 缺少 {core}.md（兼容旧版周记；明确维护该周时用 wiki.py week --date {tag[:10]} 补建）")
+            else:
+                err(f"[{tag}] 缺少 {core}.md")
+    check_glossary(wk)
     for p in sorted(wk.dir.iterdir()):
         if p.name.startswith("."):
             continue
@@ -178,7 +212,7 @@ def check_week(root, wk, all_notes, cache, stale):
             warn(f"[{tag}] 非 Markdown 文件：{p.name}")
         elif stem.startswith("H-"):
             if stem not in CORE:
-                err(f"[{tag}] H- 只用于 5 个核心文件：{p.name}（按需文档请用“额外补充-”）")
+                err(f"[{tag}] H- 只用于 {len(CORE)} 个核心文件：{p.name}（按需文档请用“额外补充-”）")
         elif not stem.startswith("额外补充-"):
             err(f"[{tag}] 文件名应以 H- 或 额外补充- 开头：{p.name}")
     tdir = wk.dir / "tasks"

@@ -4,7 +4,7 @@
 用法（在项目内任意位置运行）：
   wiki.py where  [--date YYYY-MM-DD]          显示周记目录与本周目录；未设置时退出码 3
   wiki.py setup  <周记目录> [--force]          记住周记目录（写入项目根目录 .week-wiki.json），建 A- 文件
-  wiki.py week   [--date YYYY-MM-DD]          建本周目录（5 个 H- 文件 + tasks/），更新 A-索引
+  wiki.py week   [--date YYYY-MM-DD]          建本周目录（6 个 H- 文件 + tasks/），更新 A-索引
   wiki.py req    <需求名> [--date ...]         在本周 H-使用说明 追加需求小节 R<n>
   wiki.py task   <任务名> --req R<n> [--date]  新建 T<nn>-<任务名>.md 与 T<nn>-开发计划.md，登记到清单与索引
   wiki.py extra  <名称> [--req R<n>] [--date]  新建 额外补充-<名称>.md
@@ -22,7 +22,8 @@ from pathlib import Path
 SKILL = Path(__file__).resolve().parent.parent
 TPL = SKILL / "templates"
 CONFIG = ".week-wiki.json"
-CORE = ["H-使用说明", "H-任务清单", "H-测试与完成标准", "H-方案变更记录", "H-实施记录"]
+GLOSSARY = "H-专有名词解释表"
+CORE = ["H-使用说明", GLOSSARY, "H-任务清单", "H-测试与完成标准", "H-方案变更记录", "H-实施记录"]
 BAD_NAME = re.compile(r'[\\/:*?"<>|#^\[\]]')
 
 
@@ -114,6 +115,7 @@ def require_root(proj):
 
 
 def ensure_week(root, day, quiet=True):
+    """补建目标周缺少的文件并登记索引，不覆盖已有内容或复制历史周。"""
     name, monday, sunday = week_of(day)
     wdir = root / name
     mapping = {"周": name, "周一": monday.isoformat(), "周日": sunday.isoformat()}
